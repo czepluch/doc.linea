@@ -412,6 +412,10 @@
         "from": "/developers/tooling/security/spherex"
     },
     {
+        "to": "/get-started/tooling/security/credible-layer-dev-guide",
+        "from": "/developers/tooling/security/credible-layer-dev-guide"
+    },
+    {
         "to": "/get-started/tooling/node-providers/erpc",
         "from": "/developers/tooling/node-providers/erpc"
     },

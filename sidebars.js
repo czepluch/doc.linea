@@ -25,7 +25,7 @@ const sidebars = {
             "get-started/build/quickstart/deploy",
             "get-started/build/quickstart/app",
             "get-started/build/quickstart/hub",
-            "get-started/build/quickstart/hub-reviews"
+            "get-started/build/quickstart/hub-reviews",
           ],
         },
         "get-started/build/ethereum-differences",
@@ -113,7 +113,6 @@ const sidebars = {
             id: "get-started/tooling/account-abstraction/index",
           },
           items: [
-            
             "get-started/tooling/account-abstraction/biconomy",
             "get-started/tooling/account-abstraction/etherspot",
             "get-started/tooling/account-abstraction/noves",
@@ -249,9 +248,7 @@ const sidebars = {
             type: "doc",
             id: "get-started/tooling/gas/index",
           },
-          items: [
-            "get-started/tooling/gas/blocknative",
-          ],
+          items: ["get-started/tooling/gas/blocknative"],
         },
         {
           type: "category",
@@ -344,6 +341,7 @@ const sidebars = {
             "get-started/tooling/security/hypernative",
             "get-started/tooling/security/scamfari",
             "get-started/tooling/security/spherex",
+            "get-started/tooling/security/credible-layer-dev-guide",
           ],
         },
         {
@@ -537,14 +535,14 @@ const sidebars = {
             },
           ],
         },
-      ],  
-    },  
+      ],
+    },
     {
       type: "category",
       label: "JSON-RPC API reference",
       link: {
         type: "doc",
-        id: "api/reference/index"
+        id: "api/reference/index",
       },
       collapsible: false,
       items: [
@@ -560,22 +558,22 @@ const sidebars = {
       label: "Token API reference",
       link: {
         type: "doc",
-        id: "api/token-api/overview"
+        id: "api/token-api/overview",
       },
       collapsible: false,
       items: [
         {
           type: "link",
           label: "Reference",
-          href: "/api/token-api/reference"
-        }
+          href: "/api/token-api/reference",
+        },
       ],
     },
     {
       type: "doc",
       label: "SDK guide",
-      id: "api/linea-sdk"
-    }
+      id: "api/linea-sdk",
+    },
   ],
   technologySidebar: [
     "technology/architecture",
@@ -593,9 +591,7 @@ const sidebars = {
         type: "doc",
         id: "technology/message-service/index",
       },
-      items: [
-        "technology/message-service/reference",
-      ],
+      items: ["technology/message-service/reference"],
     },
     "technology/coordinator",
     {

@@ -1,0 +1,400 @@
+---
+title: Credible Layer Developer Guide
+description: A guide to developing Credible Layer assertions
+image: /img/socialCards/credible-layer-developer-guide.jpg
+---
+
+# The Phylax Credible Layer
+
+The Credible Layer is a network extension that enables apps to define security rules and prevents transactions from violating them. It provides deterministic, network-native security that stops hacks before they happen.
+
+## What is the Credible Layer?
+
+The Credible Layer consists of four key components working together:
+
+1. **Assertions**: Security rules written in Solidity that define states that should never occur
+2. **Protocols**: Protocols that define assertions for their contracts and link them on-chain
+3. **Block Builders/Sequencers**: Linea's infrastructure validates every transaction against assertions before inclusion in a block
+4. **Transparency Dashboard**: A platform where users can see which protocols are protected and how
+
+For a detailed overview, see the [Credible Layer Introduction](https://docs.phylax.systems/credible/credible-introduction).
+
+### Key Benefits
+
+**For dApps:**
+
+- **Network-Native Security**: Every transaction that violates your rules is removed by the Linea at the sequencer level
+- **Easy to Use**: Written in Solidity with foundry-like syntax, assertions are like in-contract require statements but faster and more expressive
+- **Transparent Security**: All active assertions are public and verifiable
+
+## How It Works
+
+1. User submits transaction to Linea
+2. Transaction enters the mempool
+3. The sidecar receives the transaction for potential inclusion in a block
+4. For each transaction, the sidecar:
+    - References assertions related to the contracts the transaction interacts with
+    - Fetches assertion bytecode from the Assertion DA
+    - The PhEVM simulates transaction execution and executes all relevant assertions
+    - If any assertion reverts, the transaction is flagged as invalid
+5. Invalid transactions are not included in the block
+6. Valid transactions are included in the block
+
+For a detailed explanation of the architecture and transaction flow, see the [Credible Layer Architecture](https://docs.phylax.systems/credible/architecture).
+
+## Installation
+
+### Install the `pcl` CLI
+
+The fastest way to install `pcl` is using Brew:
+
+```bash
+brew tap phylaxsystems/pcl
+brew install phylax
+```
+
+Alternative installation methods:
+
+```bash
+# Using Cargo (requires Rust Nightly)
+cargo +nightly install --git https://github.com/phylaxsystems/credible-sdk --locked pcl
+```
+
+For complete installation instructions, see the [Installation Guide](https://docs.phylax.systems/credible/credible-install).
+
+### Verify Installation
+
+```bash
+pcl --version
+```
+
+## Quickstart Guide
+
+### 1. Clone the Starter Repository
+
+```bash
+git clone --recurse-submodules https://github.com/phylaxsystems/credible-layer-starter.git
+cd credible-layer-starter
+```
+
+This repository includes:
+
+- Pre-configured project structure
+- Example assertions and contracts
+- Testing setup
+- Deployment scripts
+- Cursor rules for writing assertions
+
+For a detailed walkthrough, see the [PCL Quickstart Guide](https://docs.phylax.systems/credible/pcl-quickstart).
+
+### 2. Run Tests
+
+```bash
+pcl test
+```
+
+This will compile your assertions and run the test suite.
+
+### 3. Deploy a Contract
+
+```bash
+# Set environment variables
+export PRIVATE_KEY=0x...  # Your private key with 0x prefix
+export DEPLOYER_ADDRESS=0x...  # Your deployer address
+export RPC_URL="https://rpc.sepolia.linea.build/"
+
+# Deploy the Ownable contract
+forge script script/DeployOwnable.s.sol --rpc-url $RPC_URL --sender $DEPLOYER_ADDRESS --private-key $PRIVATE_KEY --broadcast
+```
+
+:::info
+Use the Linea Sepolia testnet for development and testing. 
+```bash
+Chain ID: 59141
+RPC URL: https://rpc.sepolia.linea.build/
+```
+:::
+
+### 4. Authenticate with Credible Layer
+
+```bash
+pcl auth login
+```
+
+Follow the instructions to authenticate in your browser.
+
+### 5. Create a Project
+
+Navigate to the browser window opened by the authentication command and create a new project. Link your deployed contract address as the Assertion Adopter.
+
+### 6. Store and Submit Assertions
+
+```bash
+# Store the assertion
+pcl store OwnableAssertion
+
+# Submit to your project
+pcl submit -a 'OwnableAssertion' -p your-project-name
+```
+
+### 7. Activate Assertions
+
+Go back to the dApp and activate your assertions by reviewing and signing the activation transaction.
+
+For detailed instructions on using the dApp, see the [dApp Guide](https://docs.phylax.systems/credible/dapp-guide).
+
+## Writing Assertions
+
+### What is an Assertion?
+
+An assertion is a Solidity contract that defines an invariant about your protocol - a state you want to prevent. Assertions are binary in nature:
+
+- If the `require` condition is met, the transaction is valid
+- If the `require` fails, the transaction is invalid and is dropped
+
+For a comprehensive guide to writing assertions, see the [Assertion Guide](https://docs.phylax.systems/credible/pcl-assertion-guide).
+
+### Basic Assertion Structure
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.13;
+
+import {Assertion} from "credible-std/Assertion.sol";
+
+contract ExampleAssertion is Assertion {
+    function triggers() external view override {
+        // Register when this assertion should run
+        registerCallTrigger(this.checkInvariant.selector, TargetContract.functionName.selector);
+    }
+
+    function checkInvariant() external {
+        // Get the contract we're protecting
+        TargetContract target = TargetContract(ph.getAssertionAdopter());
+
+        // Check pre-state
+        ph.forkPreTx();
+        uint256 preValue = target.someValue();
+
+        // Check post-state
+        ph.forkPostTx();
+        uint256 postValue = target.someValue();
+
+        // Assert the invariant
+        require(postValue >= preValue, "Value should not decrease");
+    }
+}
+```
+
+### Key Components
+
+1. **Inherit from Assertion**: Provides base functionality and cheatcodes
+2. **triggers() function**: Registers when assertions should run
+3. **Assertion functions**: Contain the actual validation logic
+4. **Cheatcodes**: Special functions for state manipulation and inspection
+
+### Common Cheatcodes
+
+- `ph.forkPreTx()`/`ph.forkPostTx()`: Create state snapshots
+- `ph.forkPreCall(id)` / `ph.forkPostCall(id)`: Create state snapshots for a specific call
+- `ph.getAssertionAdopter()`: Get the contract being protected
+- `ph.getCallInputs()`: Get function call data
+- `ph.getStateChanges()`: Track storage changes
+- `ph.load()`: Read storage slots directly
+
+For a complete reference of all available cheatcodes, see the [Cheatcodes Reference](https://docs.phylax.systems/credible/cheatcodes).
+
+### Trigger Types
+
+```solidity
+function triggers() external view override {
+    // Call triggers - run on specific function calls
+    registerCallTrigger(this.checkFunction.selector, TargetContract.functionName.selector);
+
+    // Storage triggers - run on storage changes
+    registerStorageChangeTrigger(this.checkStorage.selector, bytes32(0));
+
+    // Balance triggers - run on ETH balance changes
+    registerBalanceChangeTrigger(this.checkBalance.selector);
+}
+```
+
+## Testing Assertions
+
+For detailed testing patterns and examples, see the [Testing Assertions Guide](https://docs.phylax.systems/credible/testing-assertions).
+
+### Test Structure
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.13;
+
+import {ExampleAssertion} from "../src/ExampleAssertion.a.sol";
+import {TargetContract} from "../../src/TargetContract.sol";
+import {CredibleTest} from "credible-std/CredibleTest.sol";
+import {Test} from "forge-std/Test.sol";
+
+contract TestExampleAssertion is CredibleTest, Test {
+    TargetContract public target;
+
+    function setUp() public {
+        target = new TargetContract();
+    }
+
+    function test_assertionFailsWhenInvariantViolated() public {
+        // Register assertion for next transaction
+        cl.assertion({
+            adopter: address(target),
+            createData: type(ExampleAssertion).creationCode,
+            fnSelector: ExampleAssertion.checkInvariant.selector
+        });
+
+        // This should fail due to the function decreasing instead of increasing the value
+        vm.expectRevert("Value should not decrease");
+        target.buggyIncreaseValue();
+    }
+
+    function test_assertionPassesWhenInvariantMaintained() public {
+        cl.assertion({
+            adopter: address(target),
+            createData: type(ExampleAssertion).creationCode,
+            fnSelector: ExampleAssertion.checkInvariant.selector
+        });
+
+        // This should pass
+        target.increaseValue();
+    }
+}
+```
+
+### Running Tests
+
+```bash
+pcl test
+```
+
+### Testing Patterns
+
+1. **Test both positive and negative cases**
+2. **Use realistic data and scenarios**
+3. **Test edge cases and boundary conditions**
+4. **Verify exact error messages**
+
+## Common Use Cases
+
+For more assertion examples and patterns, see the [Assertions Book](https://docs.phylax.systems/assertions-book/assertions-book-intro).
+
+### 1. Ownership Protection
+
+```solidity
+function checkOwnership() external {
+    Ownable target = Ownable(ph.getAssertionAdopter());
+
+    ph.forkPreTx();
+    address preOwner = target.owner();
+
+    ph.forkPostTx();
+    address postOwner = target.owner();
+
+    require(postOwner == preOwner, "Ownership should not change");
+}
+```
+
+### 2. Balance Invariants
+
+```solidity
+function checkTotalSupply() external {
+    ERC20 token = ERC20(ph.getAssertionAdopter());
+
+    ph.forkPreTx();
+    uint256 preSupply = token.totalSupply();
+
+    ph.forkPostTx();
+    uint256 postSupply = token.totalSupply();
+
+    require(postSupply >= preSupply, "Total supply should not decrease");
+}
+```
+
+### 3. Price Oracle Validation
+
+```solidity
+function checkPriceDeviation() external {
+    Oracle oracle = Oracle(ph.getAssertionAdopter());
+
+    ph.forkPreTx();
+    uint256 prePrice = oracle.getPrice();
+
+    ph.forkPostTx();
+    uint256 postPrice = oracle.getPrice();
+
+    uint256 deviation = abs(postPrice - prePrice) * 100 / prePrice;
+    require(deviation <= 10, "Price deviation exceeds 10%");
+}
+```
+
+## Requirements and Deployment Checklist
+
+To make it as easy as possible to develop and deploy assertions, we've created the following requirements and deployment checklist.
+
+### Requirements
+
+- [ ] `forge` installed as a library in the project
+- [ ] have credible-std [installed](https://docs.phylax.systems/credible/credible-install)
+- [ ] Assertion Adopter contract should have an `owner` defined, alternatively we can whitelist the address manually
+
+### Quality Assurance
+
+- [ ] Test both positive and negative cases for each assertion function
+- [ ] Assertion test suite must pass completely
+- [ ] Add fuzzing tests for comprehensive coverage
+- [ ] Perform backtesting with real mainnet transactions to check for false positives
+
+### Deployment
+
+- [ ] Register project on the Credible Layer dApp with the public key of the Assertion Adopter contract
+- [ ] Store, submit and activate assertions for the project
+
+## Best Practices
+
+### Gas Optimization
+
+- Assertions are limited to 100,000 gas
+- Use triggers to run assertions only when needed
+- Check simple conditions first before complex validations
+- Avoid expensive operations in loops
+
+For advanced testing techniques and gas optimization strategies, see the [Advanced Testing Guide](https://docs.phylax.systems/credible/advanced-testing-assertions).
+
+### Security Design
+
+- Focus on [invariants](https://jstcz.eth.link/blog/2025/08/13/intro-to-invariants/) rather than specific edge cases
+- Write assertions that are easy to understand and verify
+- Test thoroughly with both valid and invalid scenarios
+- Document the security properties being enforced
+
+### Maintenance
+
+- Keep assertions simple and focused
+- Update assertions when protocol logic changes
+- Monitor assertion performance and gas usage
+- Review and test assertions regularly
+
+## Next Steps
+
+- **Explore Examples**: Check out the [Assertion Examples Repository](https://github.com/phylaxsystems/assertion-examples)
+- **Read Documentation**: Visit the [Phylax Documentation](https://docs.phylax.systems/) for detailed guides
+- **Write Assertions**: Start implementing assertions for your protocols
+- **Generate Assertions with AI**: Learn how to use AI tools to accelerate assertion development in the [AI Generation Guide](https://docs.phylax.systems/credible/generate-assertions-with-ai)
+- **Need Help? Join the Credible Layer room in the Linea Discord**: Connect with the team and get support TODO: add link when ready
+
+## Additional Resources
+
+- [Credible Layer Documentation](https://docs.phylax.systems/)
+- [Assertions Book](https://docs.phylax.systems/assertions-book)
+- [Cheatcodes Reference](https://docs.phylax.systems/credible/cheatcodes)
+- [Testing Guide](https://docs.phylax.systems/credible/testing-assertions)
+- [Architecture Overview](https://docs.phylax.systems/credible/architecture)
+- [PCL CLI Reference](https://docs.phylax.systems/credible/pcl-reference-guide)
+- [FAQ](https://docs.phylax.systems/credible/faq)
+- [Glossary](https://docs.phylax.systems/credible/glossary)
